@@ -1,6 +1,8 @@
 # ApexOrchestrator
 
-A self-hosted AI call recorder for the paper trail behind FibCatch. Send call metadata to one endpoint and see what each model and agent call cost. The dashboard verifies the signed call log before it displays spend.
+A self-hosted AI call recorder for the paper trail behind FibCatch. Compare what your agents spent this week, see how much went to calls FibCatch flagged, and follow a flag to the signed receipt. Every weekly review can be exported and checked against the ledger that produced it.
+
+![Weekly review with sample data showing agent spending changes, FibCatch verdicts, and the cost of flagged calls](docs/weekly-review.png)
 
 ## Try it locally
 
@@ -12,6 +14,30 @@ python -m apex demo
 ```
 
 Open [the local dashboard](http://localhost:3000) to explore the read-only sample ledger. Python 3.11 or later is required.
+
+On Windows, run the demo from PowerShell in the repository directory.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m apex demo
+```
+
+Open **Weekly review** in the dashboard. It compares the last seven complete UTC days with the preceding seven. Agents appear in order of the largest changes in known spend, including agents that started or stopped making calls. The review shows pricing coverage in both weeks and links to up to ten flagged receipts, with FAIL verdicts first. The flagged spend total includes every recorded WARN and FAIL in the selected week.
+
+## Keep a verifiable weekly review
+
+From a live ledger, choose a week ending date and select **Download review**. The JSON includes the report and the signed checkpoint used to render it. Each export stays tied to that checkpoint, even if an agent sends a late call for the same week.
+
+With the source database and its signing key configured, verify the downloaded file locally. Substitute the path to your downloaded JSON.
+
+```sh
+python -m apex verify-review /path/to/apex-review.json
+```
+
+The command verifies the ledger, checks the file's keyed signature, and recalculates the figures through the saved sequence. Verification requires the source ledger and signing key. The demo uses a temporary ledger and key. In the JSON, amounts are integer billionths of a dollar, and a `null` known spend means all calls in that group were unpriced.
+
+To collect the same JSON from a scheduled integration, use operator authentication with `GET /api/v1/review`. The optional `end=YYYY-MM-DD` selects a completed UTC day as the end of the review. Omitting it selects yesterday UTC.
 
 ## Record your own calls
 

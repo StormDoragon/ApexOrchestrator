@@ -8,11 +8,14 @@
     <h1>Spend overview</h1>
     <p>{{ first.strftime('%b %d') }} – {{ last.strftime('%b %d, %Y') }} <span class="separator">·</span> USD <span class="separator">·</span> UTC</p>
   </div>
-  <nav class="segments" aria-label="Spend date range">
+  <div class="overview-controls">
+    <a class="text-link" href="{{ url_for('weekly_review') }}">Compare full weeks <span aria-hidden="true">&rarr;</span></a>
+    <nav class="segments" aria-label="Spend date range">
     {% for period in periods %}
       <a href="{{ url_for('overview', days=period) }}" {% if days == period %}aria-current="page"{% endif %}>{{ period }} days</a>
     {% endfor %}
-  </nav>
+    </nav>
+  </div>
 </header>
 
 <section class="metric-grid" aria-label="Spend summary">

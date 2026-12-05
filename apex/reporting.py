@@ -108,3 +108,9 @@ def chart_ceiling(nanos: int) -> int:
     nanos = max(4, nanos)
     magnitude = 10 ** (len(str(nanos)) - 1)
     return next(magnitude * tick for tick in (1, 2, 5, 10) if magnitude * tick >= nanos)
+
+
+def signed_usd(nanos: int | None) -> str:
+    if nanos is None or nanos == 0:
+        return usd(nanos)
+    return ("+" if nanos > 0 else "−") + usd(abs(nanos))

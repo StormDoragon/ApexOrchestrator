@@ -210,7 +210,7 @@ class Ledger:
             )
             return Entry(sequence, event, recorded_at, head.hash, entry_hash), head.ledger_id, False
 
-    def snapshot(self, checkpoint: Checkpoint | None = None) -> Snapshot:
+    def snapshot(self, checkpoint: Checkpoint | None = None, *, through: int | None = None) -> Snapshot:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN")
             head = self._read_head(db)
@@ -225,6 +225,16 @@ class Ledger:
 
             if checkpoint is not None:
                 self._check_saved_checkpoint(checkpoint, head, entries)
+            if through is not None and through != head.sequence:
+                if not 0 <= through < head.sequence:
+                    raise IndexError("The requested sequence is outside this ledger.")
+                # Verify the whole ledger above before issuing a historical checkpoint.
+                entries = entries[:through]
+                last_hash = entries[-1].hash if entries else GENESIS
+                head = Checkpoint(
+                    head.ledger_id, through, last_hash,
+                    self._head_signature(head.ledger_id, through, last_hash),
+                )
             budget = db.execute("SELECT limit_nanos FROM budget WHERE id = 1").fetchone()
             return Snapshot(head, entries, budget["limit_nanos"] if budget else None)
 

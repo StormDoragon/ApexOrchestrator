@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% from "call_table.html" import verdict_badge %}
+{% set current = report.current %}
+{% set prior = report.previous %}
+{% macro amount(nanos) -%}
+  {{ nanos|usd if nanos is not none else 'Unpriced' }}
+{%- endmacro %}
+{% macro period(first, last) -%}
+  <time datetime="{{ first }}">{{ first }}</time> &ndash; <time datetime="{{ last }}">{{ last }}</time>
+{%- endmacro %}
+{% macro agent_row(row, maximum) %}
+  <li class="agent-row">
+    <div class="agent-heading">
+      <strong>{{ row.agent }}</strong>
+      {% if row.change_nanos is not none %}
+        <span class="agent-change" aria-label="Change in known spend">{{ row.change_nanos|signed_usd }}</span>
+      {% endif %}
+    </div>
+    {% for label, week in [('Selected', row.current), ('Prior', row.previous)] %}
+      <div class="agent-series">
+        <span>{{ label }}</span>
+        <span class="agent-track" aria-hidden="true">{% if week.known_nanos %}<i style="width:{{ (100 * week.known_nanos / maximum)|round(3) }}%"></i>{% endif %}</span>
+        <span class="series-value">{{ amount(week.known_nanos) if week.calls else 'No calls' }}</span>
+      </div>
+    {% endfor %}
+  </li>
+{% endmacro %}
+{% block title %}Weekly review{% endblock %}
+{% block main %}
+<header class="page-header review-heading">
+  <div>
+    <h1>Weekly review</h1>
+    <p>Seven complete UTC days ending {{ end.strftime('%B %d, %Y') }}.</p>
+  </div>
+  <a class="button primary-button" href="{{ url_for('review_export', end=report.end, sequence=head.sequence, at=head.signature) }}" download>Download review <span aria-hidden="true">&darr;</span></a>
+</header>
+
+<div class="review-toolbar">
+  <nav class="week-links" aria-label="Browse weeks">
+    {% if previous_week %}<a class="button" href="{{ url_for('weekly_review', end=previous_week.isoformat()) }}"><span aria-hidden="true">&larr;</span> Previous week</a>{% endif %}
+    {% if next_week %}<a class="button" href="{{ url_for('weekly_review', end=next_week.isoformat()) }}">{{ 'Latest week' if (next_week - end).days < 7 else 'Next week' }} <span aria-hidden="true">&rarr;</span></a>{% endif %}
+  </nav>
+  <form class="week-picker" method="get" action="{{ url_for('weekly_review') }}">
+    <label for="week-end">Week ending</label>
+    <input type="date" id="week-end" name="end" value="{{ report.end }}" min="0001-01-14" max="{{ latest_end.isoformat() }}" required>
+    <button type="submit" class="button">View</button>
+  </form>
+</div>
+
+<div class="review-lead">
+  <section class="card review-bill" aria-labelledby="bill-heading">
+    <h2 id="bill-heading">Known spend</h2>
+    <div class="bill-total">{{ amount(current.known_nanos) }}</div>
+    <p class="bill-comparison">
+      {% if report.change_nanos is not none %}
+        <strong>{{ report.change_nanos|signed_usd }}</strong> compared with the prior week
+      {% elif not current.calls %}No calls recorded in the selected week.
+      {% elif not prior.calls %}No calls recorded in the prior week.
+      {% else %}Both weeks need priced calls to compare spend.{% endif %}
+    </p>
+    <div class="bill-periods">
+      {% for label, week, first, last in [('Selected week', current, report.start, report.end), ('Prior week', prior, report.previous_start, report.previous_end)] %}
+      <div>
+        <h3>{{ label }}</h3>
+        <small>{{ period(first, last) }}</small>
+        <p><strong>{{ amount(week.known_nanos) }}</strong> &middot; {{ week.calls|count }} calls</p>
+        <small>{{ week.estimated|count }} estimated &middot; {{ week.unpriced|count }} unpriced</small>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card panel review-quality" aria-labelledby="quality-heading">
+    <div class="panel-heading"><h2 id="quality-heading">FibCatch verdicts</h2></div>
+    <div class="quality-count"><strong>{{ current.reviewed|count }}</strong> of {{ current.calls|count }} calls reviewed</div>
+    {% if current.calls %}
+    <div class="quality-strip" aria-hidden="true">
+      {% for verdict in ['pass', 'warn', 'fail'] %}{% if current[verdict] %}<span class="quality-{{ verdict }}" style="width:{{ 100 * current[verdict] / current.calls }}%"></span>{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    <dl class="quality-breakdown">
+      {% for key, label, value in [('pass', 'Pass', current.pass), ('warn', 'Warn', current.warn), ('fail', 'Fail', current.fail), ('unreviewed', 'Unreviewed', current.calls - current.reviewed)] %}
+      <div><dt><i class="quality-{{ key }}" aria-hidden="true"></i>{{ label }}</dt><dd>{{ value|count }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% if current.warn + current.fail %}
+    <div class="flagged-cost">
+      <div><a class="text-link" href="#flagged-heading">Known spend on flagged calls <span aria-hidden="true">&darr;</span></a>
+        <small>{{ current.flagged_priced|count }} of {{ (current.warn + current.fail)|count }} flagged calls priced</small></div>
+      <strong>{{ amount(current.flagged_known_nanos) }}</strong>
+    </div>
+    {% endif %}
+    <p class="quality-footer">Provider calls that failed <strong>{{ current.failed|count }}</strong></p>
+  </section>
+</div>
+
+<div class="review-analysis">
+  <section class="card panel" aria-labelledby="agent-heading">
+    <div class="panel-heading"><div><h2 id="agent-heading">Spend by agent</h2><p>Known USD across both weeks, on a shared scale.</p></div></div>
+    {% if report.agents %}
+      {% set scale = namespace(maximum=1) %}
+      {% for row in report.agents %}{% set scale.maximum = [scale.maximum, row.current.known_nanos or 0, row.previous.known_nanos or 0]|max %}{% endfor %}
+      <ul class="agent-list">{% for row in report.agents[:5] %}{{ agent_row(row, scale.maximum) }}{% endfor %}</ul>
+      {% if report.agents|length > 5 %}
+      <details class="review-more"><summary>{{ (report.agents|length - 5)|count }} more agents</summary><ul class="agent-list">{% for row in report.agents[5:] %}{{ agent_row(row, scale.maximum) }}{% endfor %}</ul></details>
+      {% endif %}
+    {% else %}
+      <p class="panel-empty">No agents recorded calls in either week.</p>
+    {% endif %}
+  </section>
+  <section class="card panel" aria-labelledby="model-heading">
+    <div class="panel-heading"><div><h2 id="model-heading">Spend by model</h2><p>Selected week, ranked by known USD.</p></div></div>
+    {% if report.models %}
+      <ol class="review-models" tabindex="0" aria-label="Models ranked by known spend">
+        {% for row in report.models %}
+        <li>
+          <div class="model-row"><strong>{{ row.model }}</strong><span class="money">{{ amount(row.known_nanos) }}</span></div>
+          <p class="model-meta">{{ row.provider }} &middot; {{ row.calls|count }} calls</p>
+          {% if current.known_nanos and row.known_nanos is not none %}
+            <div class="model-track" aria-hidden="true"><span style="--share:{{ (100 * row.known_nanos / current.known_nanos)|round(3) }}%"></span></div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="panel-empty">No {{ 'priced ' if current.calls else '' }}calls recorded this week.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card table-card review-receipts" aria-labelledby="flagged-heading">
+  <div class="panel-heading"><div><h2 id="flagged-heading">Flagged receipts</h2>
+    {% if report.flagged %}<p>{{ report.flagged|length }} of {{ (current.warn + current.fail)|count }} flagged calls, with failed checks first.</p>{% endif %}
+  </div></div>
+  {% if report.flagged %}
+  <div class="table-scroll" role="region" aria-label="Flagged signed receipts" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Receipt</th><th scope="col">Agent / model</th><th scope="col">Verdict</th><th scope="col" class="numeric">Cost</th></tr></thead>
+      <tbody>
+        {% for row in report.flagged %}
+        <tr>
+          <td><a class="text-link" href="{{ url_for('call_detail', sequence=row.sequence) }}">#{{ row.sequence }}</a><small>{{ row.call_id }}</small></td>
+          <td>{{ row.agent }}<small>{{ row.provider }} / {{ row.model }}</small></td>
+          <td>{{ verdict_badge(row.verdict) }}</td>
+          <td class="numeric">{{ amount(row.cost_nanos) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif current.reviewed %}
+    <p class="panel-empty">All {{ current.reviewed|count }} recorded FibCatch verdicts were PASS this week.</p>
+  {% else %}
+    <p class="panel-empty">No FibCatch verdicts were recorded this week.</p>
+  {% endif %}
+</section>
+<p class="footnote review-footnote">The JSON download includes this review and its signed checkpoint at ledger sequence {{ head.sequence|count }}.{% if demo %} This demo uses a temporary signing key. Use a live ledger to verify an export later.{% endif %}</p>
+{% endblock %}

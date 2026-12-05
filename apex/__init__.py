@@ -4,7 +4,7 @@ import re
 import secrets
 import sqlite3
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,7 +12,9 @@ from flask import Flask, abort, jsonify, redirect, render_template, request, url
 
 from .events import InvalidEvent, parse_event, parse_usd
 from .ledger import CallConflict, ChainBroken, Ledger
-from .reporting import chart_ceiling, forecast, summarize, usd
+from .reporting import chart_ceiling, forecast, signed_usd, summarize, usd
+from .review import build_review
+from .review_export import make_bundle, parse_review_end
 
 PERIODS = (7, 30, 90)
 
@@ -52,7 +54,7 @@ def create_app(*, demo: bool = False) -> Flask:
         if len({ingest_token, dashboard_token, ledger.signing_key.decode("ascii")}) != 3:
             raise RuntimeError("Use different values for the signing key and both access tokens.")
     csrf = hmac.digest(ledger.signing_key, b"apex-budget-form-v1", "sha256").hex()
-    app.jinja_env.filters.update(usd=usd, count=lambda value: f"{value:,}")
+    app.jinja_env.filters.update(usd=usd, signed_usd=signed_usd, count=lambda value: f"{value:,}")
     app.jinja_env.globals.update(demo=demo)
 
     @app.before_request
@@ -140,6 +142,50 @@ def create_app(*, demo: bool = False) -> Flask:
             selected_day=selected_day,
             label_step={7: 1, 30: 5, 90: 15}[days],
         )
+
+    def review_dates():
+        today = datetime.now(UTC).date()
+        latest = today - timedelta(days=1)
+        end = parse_review_end(request.args.get("end", latest.isoformat()), today=today)
+        return today, latest, end
+
+    @app.get("/review")
+    def weekly_review():
+        try:
+            today, latest, end = review_dates()
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        snapshot = ledger.snapshot()
+        week = timedelta(days=7)
+        return render_template(
+            "review.html", report=build_review(snapshot.entries, end), head=snapshot.head,
+            today=today, latest_end=latest, end=end,
+            previous_week=end - week if end >= date.min + timedelta(days=20) else None,
+            next_week=min(end + week, latest) if end < latest else None,
+        )
+
+    @app.get("/api/v1/review")
+    def review_export():
+        try:
+            _, _, end = review_dates()
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        sequence = request.args.get("sequence")
+        signature = request.args.get("at")
+        if sequence is not None and not re.fullmatch(r"0|[1-9][0-9]{0,18}", sequence):
+            return jsonify(error="Use a nonnegative ledger sequence."), 400
+        if signature is not None and (sequence is None or not re.fullmatch(r"[0-9a-f]{64}", signature)):
+            return jsonify(error="A pinned export requires a sequence and checkpoint signature."), 400
+        try:
+            snapshot = ledger.snapshot(through=int(sequence) if sequence is not None else None)
+        except IndexError:
+            return jsonify(error="This checkpoint is unavailable. Reopen the weekly review."), 409
+        if signature is not None and not _matches(signature, snapshot.head.signature):
+            return jsonify(error="The ledger has changed. Reopen the weekly review."), 409
+        response = jsonify(make_bundle(snapshot, end, ledger.signing_key))
+        filename = f"apex-review-{end.isoformat()}-{snapshot.head.sequence}.json"
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
 
     @app.get("/ledger")
     def call_log():
