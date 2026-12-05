@@ -34,18 +34,19 @@ def seed_demo(ledger: Ledger) -> None:
             cost = (
                 None if failed else round(1000 * (input_tokens * input_rate + output_tokens * output_rate))
             )
-            ledger.append(
-                Event(
-                    call_id=f"sample-{day:%Y%m%d}-{number + 1:03}",
-                    occurred_at=utc_timestamp(at),
-                    provider=provider,
-                    model=model,
-                    agent=randomizer.choice(AGENTS),
-                    status="failed" if failed else "succeeded",
-                    input_tokens=None if failed else input_tokens,
-                    output_tokens=None if failed else output_tokens,
-                    cost_nanos=cost,
-                    cost_source="unknown" if failed else "estimated",
-                )
+            event = Event(
+                call_id=f"sample-{day:%Y%m%d}-{number + 1:03}",
+                occurred_at=utc_timestamp(at),
+                provider=provider,
+                model=model,
+                agent=randomizer.choice(AGENTS),
+                status="failed" if failed else "succeeded",
+                input_tokens=None if failed else input_tokens,
+                output_tokens=None if failed else output_tokens,
+                cost_nanos=cost,
+                cost_source="unknown" if failed else "estimated",
             )
+            if event["agent"] == "content-review" and not failed:
+                event["fibcatch_verdict"] = ("WARN", "PASS", "PASS", "FAIL", "PASS")[number % 5]
+            ledger.append(event)
     ledger.set_budget(240 * NANOS_PER_DOLLAR)

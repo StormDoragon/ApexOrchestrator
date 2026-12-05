@@ -36,6 +36,7 @@ JSON</code></pre>
       <li>Use <strong>POST</strong> to your recorder’s <code>/api/v1/calls</code> route and store <code>Authorization: Bearer &lt;token&gt;</code> as a Header Auth credential.</li>
       <li>Send the JSON fields shown above. Use the provider response ID and timestamp for <code>call_id</code> and <code>occurred_at</code> so retries reuse the same event.</li>
       <li>Send a USD decimal string for a known cost. Use <code>null</code> if your workflow has no price. Send failures from the error branch with <code>status: failed</code>.</li>
+      <li>For the call that produced a FibCatch-checked answer, send the event after the check and map <code>fibcatch.verdict</code> to <code>fibcatch_verdict</code>.</li>
     </ol>
     <a class="text-link" href="{{ url_for('call_log') }}">Check the call log <span aria-hidden="true">→</span></a>
   </section>

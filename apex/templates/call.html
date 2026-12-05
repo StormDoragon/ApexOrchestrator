@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "call_table.html" import verdict_badge %}
 {% set event = entry.event %}
 {% set time = event.occurred_at %}
 {% block title %}Call #{{ entry.sequence }}{% endblock %}
@@ -19,6 +20,9 @@
       <dt>Input tokens</dt><dd>{{ event.input_tokens|count if event.input_tokens is not none else '—' }}</dd>
       <dt>Output tokens</dt><dd>{{ event.output_tokens|count if event.output_tokens is not none else '—' }}</dd>
       <dt>Cost</dt><dd>{{ event.cost_nanos|usd(true) }} <span class="muted">· {{ event.cost_source|capitalize }}</span></dd>
+      {% if event.fibcatch_verdict %}
+      <dt>FibCatch verdict</dt><dd>{{ verdict_badge(event.fibcatch_verdict) }}</dd>
+      {% endif %}
     </dl>
   </section>
   <section class="card panel">

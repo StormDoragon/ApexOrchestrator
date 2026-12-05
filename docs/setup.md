@@ -79,6 +79,19 @@ JSON
 
 Run the workflow once and confirm that the call appears in the log. For provider errors, connect the error output to a recorder node. Use a stable ID and timestamp captured for that attempt, the requested model, `status: "failed"`, and whatever usage and cost are available. Retry a failed recorder request with the same metadata. If your provider supplies token usage alone, use your own rates and mark the cost `estimated`, or send `null` until you have a price.
 
+## Link a FibCatch verdict
+
+For the call that produced the checked answer, keep the call metadata on the item as `apex_event` alongside the fields that FibCatch checks. Put the recorder’s HTTP Request node after the FibCatch Code node and use this JSON expression.
+
+```javascript
+{{ {
+  ...$json.apex_event,
+  fibcatch_verdict: $json.fibcatch?.verdict ?? null
+} }}
+```
+
+The verdict is signed into the original receipt and appears in **Call log**. Resolve the response’s `receipt_path` against the recorder URL to link to the cost and verdict from your workflow. The receipt page uses the operator login.
+
 ## Run on a server
 
 For agents on another machine, run the same app under a WSGI server on the recorder host and place it behind an HTTPS reverse proxy that forwards the `Authorization` header. Configure your agents with the HTTPS URL. Keep the SQLite database on a persistent local volume using `APEX_DB_PATH` and store the signing key in your secret manager.

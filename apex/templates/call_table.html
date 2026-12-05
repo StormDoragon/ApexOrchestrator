@@ -1,3 +1,7 @@
+{% macro verdict_badge(verdict, with_label=false) %}
+  <span class="fibcatch-verdict {{ verdict|lower }}">{{ 'FibCatch ' if with_label else '' }}{{ verdict }}</span>
+{% endmacro %}
+
 {% macro call_table(entries, show_id=false) %}
   <div class="table-scroll" role="region" aria-label="Recorded AI calls" tabindex="0">
     <table>
@@ -24,6 +28,7 @@
               {% if show_id %}<span class="model-name wide-column">{{ event.model }}</span>{% endif %}
               <a class="call-link{% if show_id %} compact-link{% endif %}" href="{{ url_for('call_detail', sequence=entry.sequence) }}">{{ event.model }}</a>
               <small>{{ event.provider }}</small>
+              {% if event.fibcatch_verdict %}{{ verdict_badge(event.fibcatch_verdict, with_label=true) }}{% endif %}
             </td>
             <td class="wide-column">{{ event.agent }}</td>
             <td class="wide-column"><span class="call-status {{ event.status }}"><span class="status-dot" aria-hidden="true"></span>{{ event.status|capitalize }}</span></td>

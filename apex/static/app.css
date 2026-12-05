@@ -338,6 +338,19 @@ tbody tr:hover { background: #17222f; }
 }
 .call-status .status-dot { width: 5px; height: 5px; flex-basis: 5px; }
 .call-status.failed { color: var(--danger); background: #3d2730; }
+.fibcatch-verdict {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border: 1px solid #3a514c;
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.fibcatch-verdict.warn { border-color: #68513a; color: var(--warning); }
+.fibcatch-verdict.fail { border-color: #6e4049; color: var(--danger); }
 .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 15px; padding: 12px 19px; border-top: 1px solid var(--border); }
 .integrity-card, .problem-panel { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; padding: 14px 18px; }
 .integrity-card { background: #13251f; border-color: #2b4c42; }

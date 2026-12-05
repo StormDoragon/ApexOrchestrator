@@ -1,6 +1,6 @@
 import re
 from datetime import UTC, datetime
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 NANOS_PER_DOLLAR = 1_000_000_000
 AMOUNT = re.compile(r"(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,9})?")
@@ -27,6 +27,7 @@ class Event(TypedDict):
     output_tokens: int | None
     cost_nanos: int | None
     cost_source: str
+    fibcatch_verdict: NotRequired[str]
 
 
 EVENT_FIELDS = (Event.__annotations__.keys() - {"cost_nanos"}) | {"cost_usd"}
@@ -96,7 +97,7 @@ def parse_event(payload: object) -> Event:
         if cost_source not in ("reported", "estimated"):
             raise InvalidEvent("Use reported or estimated cost_source with a cost_usd.")
 
-    return Event(
+    event = Event(
         call_id=call_id,
         occurred_at=occurred_at,
         provider=provider.lower(),
@@ -108,3 +109,9 @@ def parse_event(payload: object) -> Event:
         cost_nanos=cost_nanos,
         cost_source=cost_source,
     )
+    verdict = payload.get("fibcatch_verdict")
+    if verdict is not None:
+        if verdict not in ("PASS", "WARN", "FAIL"):
+            raise InvalidEvent("fibcatch_verdict must be PASS, WARN, FAIL, or null.")
+        event["fibcatch_verdict"] = verdict
+    return event

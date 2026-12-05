@@ -108,6 +108,7 @@ def create_app(*, demo: bool = False) -> Flask:
             recorded_at=entry.recorded_at,
             previous_hash=entry.previous_hash,
             hash=entry.hash,
+            receipt_path=url_for("call_detail", sequence=entry.sequence),
             duplicate=duplicate,
         ), 200 if duplicate else 201
 
