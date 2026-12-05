@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "call_table.html" import call_table %}
+{% set total = report.total %}
+{% block title %}Spend overview{% endblock %}
+{% block main %}
+<header class="page-header">
+  <div>
+    <h1>Spend overview</h1>
+    <p>{{ first.strftime('%b %d') }} – {{ last.strftime('%b %d, %Y') }} <span class="separator">·</span> USD <span class="separator">·</span> UTC</p>
+  </div>
+  <nav class="segments" aria-label="Spend date range">
+    {% for period in periods %}
+      <a href="{{ url_for('overview', days=period) }}" {% if days == period %}aria-current="page"{% endif %}>{{ period }} days</a>
+    {% endfor %}
+  </nav>
+</header>
+
+<section class="metric-grid" aria-label="Spend summary">
+  <div class="card metric primary-metric">
+    <h2>Total spend</h2>
+    <strong class="metric-value">{{ total.amount|usd }}</strong>
+    <small>{% if total.estimated %}{{ total.estimated|count }} estimated{% endif %}
+      {% if total.estimated and total.unpriced %} · {% endif %}
+      {% if total.unpriced %}{{ total.unpriced|count }} unpriced{% endif %}
+      {% if not total.estimated and not total.unpriced %}USD in this period{% endif %}</small>
+  </div>
+  <div class="card metric">
+    <h2>Logged calls</h2>
+    <strong class="metric-value">{{ total.calls|count }}</strong>
+    <small>{{ total.failed|count }} failed</small>
+  </div>
+  <div class="card metric">
+    <h2>Avg. cost per call</h2>
+    <strong class="metric-value">{{ total.average|usd }}</strong>
+    <small>{{ (total.calls - total.unpriced)|count }} priced calls</small>
+  </div>
+  <a class="card metric metric-link" href="{{ url_for('budget_page') }}">
+    <span class="card-arrow" aria-hidden="true"></span>
+    <h2>30-day forecast</h2>
+    <strong class="metric-value">{{ projection.projected|usd }}</strong>
+    <small>{% if budget and projection.projected is not none and projection.projected >= budget %}<span class="warning-text">Over {{ budget|usd }} budget</span>
+      {% elif projection.projected is not none %}From {{ projection.days }} complete days
+      {% else %}Awaiting priced history{% endif %}</small>
+  </a>
+</section>
+
+<div class="chart-grid">
+  <section class="card panel daily-panel" aria-labelledby="daily-title">
+    <div class="panel-heading">
+      <div>
+        <h2 id="daily-title">Spend by day</h2>
+        <p>Daily totals in USD</p>
+      </div>
+      <div class="day-detail" aria-live="polite">
+        {% set selected = report.daily[selected_day] %}
+        <strong id="day-cost">{{ selected.amount|usd }}</strong>
+        <small id="day-caption">{{ selected_day.strftime('%b %d') }} · {{ selected.calls|count }} calls{% if selected.unpriced %} · {{ selected.unpriced|count }} unpriced{% endif %}</small>
+      </div>
+    </div>
+    <div class="daily-chart">
+      <div class="y-axis" aria-hidden="true">
+        {% for tick in ticks %}<span>{{ tick|usd }}</span>{% endfor %}
+      </div>
+      <div class="chart-scroll" role="region" aria-label="Daily spend chart" tabindex="0">
+        <div class="plot{% if days > 7 %} sparse-labels{% endif %}" style="--days:{{ days }}; --plot-min:{{ days * 12 if days > 7 else 0 }}px;">
+          <div class="plot-bars">
+            {% for day, spend in report.daily.items() %}
+              {% set day_label = day.strftime('%b %d') %}
+              <button type="button" class="plot-day{% if spend.nanos == 0 %} zero{% endif %}"
+                style="--bar:{{ (100 * spend.nanos / chart_top)|round(4) }}%;"
+                aria-pressed="{{ 'true' if day == selected_day else 'false' }}"
+                aria-label="{{ day_label }}, {{ spend.amount|usd(true) }}, {{ spend.calls }} calls, {{ spend.unpriced }} unpriced"
+                aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+                title="{{ day_label }} · {{ spend.amount|usd(true) }}"
+                data-day-cost="{{ spend.amount|usd }}"
+                data-day-caption="{{ day_label }} · {{ spend.calls|count }} calls{% if spend.unpriced %} · {{ spend.unpriced|count }} unpriced{% endif %}">
+                <span class="plot-bar"></span>
+              </button>
+            {% endfor %}
+          </div>
+          <div class="x-axis" aria-hidden="true">
+            {% for day in report.daily %}
+              <span>{% if loop.last or loop.index0 % label_step == 0 %}{{ day.strftime('%b %d') }}{% endif %}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="card panel models-panel" aria-labelledby="models-title">
+    <div class="panel-heading">
+      <div><h2 id="models-title">Spend by model</h2><p>Grouped by provider and model</p></div>
+    </div>
+    {% if report.models %}
+    <ul class="model-list">
+      {% for (provider, model), spend in report.models.items() %}
+      <li>
+        <div class="model-row">
+          <strong>{{ model }}</strong><span class="money">{{ spend.amount|usd }}</span>
+        </div>
+        <div class="model-meta">{{ provider }} · {{ spend.calls|count }} calls{% if spend.unpriced %} · {{ spend.unpriced|count }} unpriced{% endif %}</div>
+        <div class="model-track" aria-hidden="true">
+          <span style="--share:{{ (100 * spend.nanos / total.nanos)|round(3) if total.nanos else 0 }}%;"></span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <div class="panel-empty">Model costs will appear when calls arrive.</div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card table-card" aria-labelledby="recent-title">
+  <div class="panel-heading">
+    <div><h2 id="recent-title">Recent calls</h2></div>
+    {% if head.sequence %}<a class="text-link" href="{{ url_for('call_log') }}">View call log <span aria-hidden="true">→</span></a>{% endif %}
+  </div>
+  {% if report.recent %}{{ call_table(report.recent) }}
+  {% else %}
+    <div class="panel-empty">
+      <p>No calls in this period.</p>
+      {% if not head.sequence %}<a class="button primary-button" href="{{ url_for('setup') }}">Send your first call</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

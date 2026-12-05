@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Setup{% endblock %}
+{% block main %}
+<header class="page-header">
+  <div><h1>Setup</h1><p>Send one event to the recorder after each provider call.</p></div>
+</header>
+<div class="setup-flow">
+  <section class="card panel setup-panel">
+    <div class="panel-heading">
+      <div><h2>Send a test call</h2><p>Run this in the shell that has your ingest token.</p></div>
+      <button class="button" type="button" data-copy="test-command">Copy</button>
+    </div>
+    <pre id="test-command"><code>curl --fail-with-body -sS http://localhost:3000/api/v1/calls \
+  -H "Authorization: Bearer $APEX_INGEST_TOKEN" \
+  -H 'Content-Type: application/json' --data @- &lt;&lt;JSON
+{
+  "call_id": "setup-$(date +%s)",
+  "occurred_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "provider": "openai",
+  "model": "gpt-4.1-mini",
+  "agent": "first-test",
+  "status": "succeeded",
+  "input_tokens": 1000,
+  "output_tokens": 250,
+  "cost_usd": "0.0008",
+  "cost_source": "estimated"
+}
+JSON</code></pre>
+    <p>Use your recorder’s base URL if it runs on a different host. A new call returns HTTP 201 and a signed receipt.</p>
+    {% if demo %}<p class="notice">Start a live recorder using the repository setup guide to send test calls.</p>{% endif %}
+  </section>
+  <section class="card panel setup-panel">
+    <div class="panel-heading"><h2>Connect n8n</h2></div>
+    <ol class="steps">
+      <li>Add an <strong>HTTP Request</strong> node after the step that calls the model.</li>
+      <li>Use <strong>POST</strong> to your recorder’s <code>/api/v1/calls</code> route and store <code>Authorization: Bearer &lt;token&gt;</code> as a Header Auth credential.</li>
+      <li>Send the JSON fields shown above. Use the provider response ID and timestamp for <code>call_id</code> and <code>occurred_at</code> so retries reuse the same event.</li>
+      <li>Send a USD decimal string for a known cost. Use <code>null</code> if your workflow has no price. Send failures from the error branch with <code>status: failed</code>.</li>
+      <li>For the call that produced a FibCatch-checked answer, send the event after the check and map <code>fibcatch.verdict</code> to <code>fibcatch_verdict</code>.</li>
+    </ol>
+    <a class="text-link" href="{{ url_for('call_log') }}">Check the call log <span aria-hidden="true">→</span></a>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Budget{% endblock %}
+{% block main %}
+<header class="page-header">
+  <div><h1>Budget</h1><p>Track recorded spend and the next 30 days in USD.</p></div>
+</header>
+<section class="metric-grid budget-metrics" aria-label="Budget summary">
+  <div class="card metric primary-metric">
+    <h2>30-day forecast</h2>
+    <strong class="metric-value">{{ projection.projected|usd }}</strong>
+    <small>{% if projection.projected is not none %}{{ projection.days }} complete UTC days in the baseline{% else %}Awaiting priced history{% endif %}</small>
+  </div>
+  <div class="card metric">
+    <h2>Last 30 days</h2>
+    <strong class="metric-value">{{ projection.actual.amount|usd }}</strong>
+    <small>{{ projection.actual.calls|count }} calls · {{ projection.actual.unpriced|count }} unpriced</small>
+  </div>
+  <div class="card metric">
+    <h2>Daily average</h2>
+    <strong class="metric-value">{{ projection.daily_average|usd }}</strong>
+    <small>Known spend per complete day</small>
+  </div>
+</section>
+<div class="detail-grid budget-grid">
+  <section class="card panel">
+    <div class="panel-heading"><h2>30-day budget</h2></div>
+    {% if demo %}
+      <p class="budget-demo-value money">{{ limit|usd }}</p>
+      <p class="muted">This budget belongs to the sample ledger.</p>
+    {% else %}
+    <form class="budget-form" method="post" action="{{ url_for('budget_page') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="limit">Spending limit in USD</label>
+      <div class="input-action">
+        <span class="money-input"><span aria-hidden="true">$</span><input id="limit" name="limit" inputmode="decimal" maxlength="19" placeholder="100.00" aria-describedby="budget-help" value="{{ (limit|usd(true)).replace('$', '').replace(',', '') if limit is not none else '' }}"></span>
+        <button class="button primary-button" type="submit">Save budget</button>
+      </div>
+      <p id="budget-help" class="muted">Leave the amount blank to clear the budget.</p>
+      {% if saved %}<p class="success-text" role="status">Budget saved.</p>{% endif %}
+      {% if error %}<p class="warning-text" role="alert">{{ error }}</p>{% endif %}
+    </form>
+    {% endif %}
+  </section>
+  <section class="card panel alert-panel">
+    <div class="panel-heading"><h2>Budget alerts</h2></div>
+    {% if limit %}
+      {% set actual = projection.actual.amount %}
+      {% set projected = projection.projected %}
+      {% set actual_alert = actual is not none and actual >= limit %}
+      {% set projected_alert = projected is not none and projected >= limit %}
+      {% for label, amount, alert in [('Last 30 days', actual, actual_alert), ('Next 30 days', projected, projected_alert)] %}
+      <div class="budget-progress">
+        <div class="model-row"><strong>{{ label }}</strong><span class="money">{{ amount|usd }} <span class="muted">/ {{ limit|usd }}</span></span></div>
+        <div class="model-track{% if alert %} over-budget{% endif %}" aria-hidden="true">
+          <span style="--share:{{ [100 * (amount or 0) / limit, 100]|min|round(3) }}%;"></span>
+        </div>
+      </div>
+      {% endfor %}
+      {% if actual_alert or projected_alert %}
+        <div class="budget-alert" role="status">
+          {% if actual_alert %}<p>Recorded spend has reached the budget.</p>{% endif %}
+          {% if projected_alert %}<p>Forecast spend is on track to reach the budget.</p>{% endif %}
+        </div>
+      {% else %}
+        <p class="muted">{% if projected is none %}Forecast alerts start after a complete day of priced history.{% else %}Known spend is below the budget.{% endif %}</p>
+      {% endif %}
+    {% else %}
+      <p class="muted">Set a spending limit to track budget alerts here.</p>
+    {% endif %}
+  </section>
+</div>
+<p class="footnote">The forecast multiplies average known daily spend over up to seven complete UTC days by 30. {% if projection.baseline.unpriced %}The baseline has {{ projection.baseline.unpriced|count }} unpriced calls.{% endif %}</p>
+{% endblock %}

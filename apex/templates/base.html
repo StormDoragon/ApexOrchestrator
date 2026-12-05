@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · ApexOrchestrator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('overview') }}">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span><strong>ApexOrchestrator</strong><small>AI call recorder</small></span>
+      </a>
+      <nav class="navigation" aria-label="Main">
+        {% for endpoint, label, icon in [('overview', 'Overview', 'overview'), ('call_log', 'Call log', 'log'), ('budget_page', 'Budget', 'budget'), ('setup', 'Setup', 'setup')] %}
+          {% set active = request.endpoint == endpoint or (endpoint == 'call_log' and request.endpoint == 'call_detail') %}
+          <a href="{{ url_for(endpoint) }}" {% if active %}aria-current="page"{% endif %}>
+            <span class="nav-icon icon-{{ icon }}" aria-hidden="true"></span>{{ label }}
+          </a>
+        {% endfor %}
+      </nav>
+      {% if head or broken %}
+      <a class="ledger-health{% if broken %} broken{% endif %}" href="{{ url_for('call_log') }}">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span><strong>{{ 'Chain broken' if broken else 'Ledger verified' }}</strong>
+        <small>{{ ('%s signed entries'|format(head.sequence|count)) if head else 'Review integrity' }}</small></span>
+      </a>
+      {% endif %}
+    </aside>
+    <main id="main" class="main">
+      {% if demo %}
+      <div class="environment-row"><span class="sample"><span class="status-dot" aria-hidden="true"></span>Sample data</span></div>
+      {% endif %}
+      {% block main %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

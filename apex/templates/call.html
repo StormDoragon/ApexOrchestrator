@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "call_table.html" import verdict_badge %}
+{% set event = entry.event %}
+{% set time = event.occurred_at %}
+{% block title %}Call #{{ entry.sequence }}{% endblock %}
+{% block main %}
+<a class="back-link" href="{{ url_for('call_log') }}"><span aria-hidden="true">←</span> Call log</a>
+<header class="page-header">
+  <div><h1>Call #{{ entry.sequence|count }}</h1><p class="wrap-id">{{ event.call_id }}</p></div>
+  <span class="call-status {{ event.status }}"><span class="status-dot" aria-hidden="true"></span>{{ event.status|capitalize }}</span>
+</header>
+<div class="detail-grid">
+  <section class="card panel">
+    <div class="panel-heading"><h2>Call metadata</h2></div>
+    <dl class="key-values">
+      <dt>Model</dt><dd>{{ event.model }}</dd>
+      <dt>Provider</dt><dd>{{ event.provider }}</dd>
+      <dt>Agent</dt><dd>{{ event.agent }}</dd>
+      <dt>Call time (UTC)</dt><dd><time datetime="{{ time }}">{{ time[:10] }} {{ time[11:-1] }}</time></dd>
+      <dt>Input tokens</dt><dd>{{ event.input_tokens|count if event.input_tokens is not none else '—' }}</dd>
+      <dt>Output tokens</dt><dd>{{ event.output_tokens|count if event.output_tokens is not none else '—' }}</dd>
+      <dt>Cost</dt><dd>{{ event.cost_nanos|usd(true) }} <span class="muted">· {{ event.cost_source|capitalize }}</span></dd>
+      {% if event.fibcatch_verdict %}
+      <dt>FibCatch verdict</dt><dd>{{ verdict_badge(event.fibcatch_verdict) }}</dd>
+      {% endif %}
+    </dl>
+  </section>
+  <section class="card panel">
+    <div class="panel-heading"><h2>Signed receipt</h2></div>
+    <dl class="hash-values">
+      <dt>Recorded time (UTC)</dt><dd><time datetime="{{ entry.recorded_at }}">{{ entry.recorded_at[:10] }} {{ entry.recorded_at[11:-1] }}</time></dd>
+      <dt>Ledger ID</dt><dd><code>{{ head.ledger_id }}</code></dd>
+      <dt>Entry hash</dt><dd><code>{{ entry.hash }}</code></dd>
+      <dt>Previous hash</dt><dd><code>{{ entry.previous_hash }}</code></dd>
+    </dl>
+  </section>
+</div>
+{% endblock %}
