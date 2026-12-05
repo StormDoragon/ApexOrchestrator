@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import configured_ledger, create_app
 from .ledger import ChainBroken, Checkpoint
+from .review_export import read_bundle, verify_bundle
 
 
 def main() -> None:
@@ -13,6 +14,8 @@ def main() -> None:
     commands.add_parser("init", help="Initialize a new ledger database.")
     verify = commands.add_parser("verify", help="Verify the full ledger.")
     verify.add_argument("--checkpoint", type=Path, help="Compare with an independently saved checkpoint.")
+    review = commands.add_parser("verify-review", help="Verify a weekly review against its source ledger.")
+    review.add_argument("file", type=Path, help="An exported Apex weekly review JSON file.")
     for name, help_text in (
         ("serve", "Start the local dashboard and recorder."),
         ("demo", "Start a read-only dashboard with sample data."),
@@ -29,6 +32,10 @@ def main() -> None:
             ledger = configured_ledger()
             head = ledger.initialize()
             print(f"Ledger {head.ledger_id} ready at {ledger.path}")
+        elif args.command == "verify-review":
+            bundle = read_bundle(args.file.read_text(encoding="utf-8"))
+            head = verify_bundle(configured_ledger(), bundle)
+            print(f"Weekly review verified against ledger {head.ledger_id} through entry #{head.sequence}.")
         else:
             saved = None
             if args.checkpoint:

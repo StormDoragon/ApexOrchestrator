@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · ApexOrchestrator</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='review.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 <body>
@@ -16,7 +17,7 @@
         <span><strong>ApexOrchestrator</strong><small>AI call recorder</small></span>
       </a>
       <nav class="navigation" aria-label="Main">
-        {% for endpoint, label, icon in [('overview', 'Overview', 'overview'), ('call_log', 'Call log', 'log'), ('budget_page', 'Budget', 'budget'), ('setup', 'Setup', 'setup')] %}
+        {% for endpoint, label, icon in [('overview', 'Overview', 'overview'), ('weekly_review', 'Weekly review', 'review'), ('call_log', 'Call log', 'log'), ('budget_page', 'Budget', 'budget'), ('setup', 'Setup', 'setup')] %}
           {% set active = request.endpoint == endpoint or (endpoint == 'call_log' and request.endpoint == 'call_detail') %}
           <a href="{{ url_for(endpoint) }}" {% if active %}aria-current="page"{% endif %}>
             <span class="nav-icon icon-{{ icon }}" aria-hidden="true"></span>{{ label }}
