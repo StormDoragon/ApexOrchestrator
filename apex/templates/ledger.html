@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "call_table.html" import call_table %}
+{% block title %}Call log{% endblock %}
+{% block main %}
+<header class="page-header">
+  <div><h1>Call log</h1><p>{{ head.sequence|count }} signed entries <span class="separator">·</span> Newest recorded first</p></div>
+  <a class="button" href="{{ url_for('checkpoint') }}">Download checkpoint <span aria-hidden="true">↓</span></a>
+</header>
+<section class="card integrity-card">
+  <span class="status-dot" aria-hidden="true"></span>
+  <div>
+    <h2>Chain verified</h2>
+    <p>{% if head.sequence %}Verified through entry #{{ head.sequence|count }}.{% else %}The ledger is ready for its first call.{% endif %}
+    Save a checkpoint separately to check for a database rollback.</p>
+  </div>
+</section>
+<section class="card table-card">
+  {% if entries %}
+    {{ call_table(entries, show_id=true) }}
+    {% if older or paginated %}
+    <nav class="pagination" aria-label="Call log pages">
+      {% if paginated %}<a class="text-link" href="{{ url_for('call_log') }}">Latest calls</a>{% endif %}
+      {% if older %}<a class="button" href="{{ url_for('call_log', before=older) }}">Older calls <span aria-hidden="true">→</span></a>{% endif %}
+    </nav>
+    {% endif %}
+  {% else %}
+    <div class="panel-empty">
+      <p>No calls to show.</p>
+      {% if not head.sequence %}<a class="button primary-button" href="{{ url_for('setup') }}">Send your first call</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

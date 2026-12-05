@@ -1,0 +1,36 @@
+{% macro call_table(entries, show_id=false) %}
+  <div class="table-scroll" role="region" aria-label="Recorded AI calls" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Time <span class="muted">(UTC)</span></th>
+          {% if show_id %}<th scope="col" class="wide-column">Call ID</th>{% endif %}
+          <th scope="col">Model</th>
+          <th scope="col" class="wide-column">Agent</th>
+          <th scope="col" class="wide-column">Outcome</th>
+          <th scope="col" class="numeric">Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+          {% set event = entry.event %}
+          {% set time = event.occurred_at %}
+          <tr>
+            <td class="time-cell"><time datetime="{{ time }}">{{ time[11:19] }}<small>{{ time[:10] }}</small></time></td>
+            {% if show_id %}
+            <td class="wide-column"><a class="call-link id-link" href="{{ url_for('call_detail', sequence=entry.sequence) }}">{{ event.call_id }}</a></td>
+            {% endif %}
+            <td>
+              {% if show_id %}<span class="model-name wide-column">{{ event.model }}</span>{% endif %}
+              <a class="call-link{% if show_id %} compact-link{% endif %}" href="{{ url_for('call_detail', sequence=entry.sequence) }}">{{ event.model }}</a>
+              <small>{{ event.provider }}</small>
+            </td>
+            <td class="wide-column">{{ event.agent }}</td>
+            <td class="wide-column"><span class="call-status {{ event.status }}"><span class="status-dot" aria-hidden="true"></span>{{ event.status|capitalize }}</span></td>
+            <td class="numeric"><span class="money">{{ event.cost_nanos|usd(true) }}</span><small>{{ 'Unpriced' if event.cost_source == 'unknown' else event.cost_source|capitalize }}</small></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
